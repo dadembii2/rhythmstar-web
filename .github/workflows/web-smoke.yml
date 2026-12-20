@@ -1,0 +1,37 @@
+name: Smoke test Godot Web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reassemble verified Web build
+        run: python tools/assemble_site.py _site
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+      - name: PC and mobile game smoke tests
+        run: |
+          python -m http.server 8080 --bind 127.0.0.1 --directory _site > web-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          python tools/smoke_play.py
+      - name: Capture browser test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-smoke-screenshots
+          path: |
+            smoke-results/
+            web-server.log
+          if-no-files-found: ignore
