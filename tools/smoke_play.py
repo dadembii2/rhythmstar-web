@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+from smoke_effects import exercise_skills
 
 OUTPUT = Path("smoke-results")
 OUTPUT.mkdir(exist_ok=True)
@@ -37,6 +38,7 @@ def test(browser, name, width, height, touch):
         shot("menu")
         tap(1138,556)  # Practice, no records/rewards.
         wait("Practice started")
+        exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top)
         page.wait_for_timeout(3200)
         shot("play")
         tap(1222,56)
