@@ -19,12 +19,21 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
         tap(740, 470)
         wait("Practice started", mark)
     def gold_popup(label):
-        page.wait_for_timeout(130)
-        frame = shot(label)
-        region = frame.crop((round(left+440*scale), round(top+138*scale),
-                             round(left+840*scale), round(top+204*scale)))
-        gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
-        assert gold >= max(3, int(8*scale*scale)), (label, gold)
+        # Capture the small popup area as soon as the skill usage is logged.
+        # CI rendering and a full-screen screenshot can consume much of its
+        # 0.9s lifetime; seek a visible frame without changing that lifetime.
+        clip = {"x":round(left+440*scale), "y":round(top+138*scale),
+                "width":max(1,round(400*scale)), "height":max(1,round(66*scale))}
+        best = 0
+        for _ in range(8):
+            region = Image.open(BytesIO(page.screenshot(clip=clip))).convert("RGB")
+            gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
+            best = max(best, gold)
+            if gold >= max(3, int(8*scale*scale)):
+                shot(label)
+                return
+            page.wait_for_timeout(40)
+        raise AssertionError((label,best))
 
     mark = len(logs)
     press(1)
