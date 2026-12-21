@@ -1,0 +1,116 @@
+"""WebGL skill and popup smoke checks (PC and mobile), using only public UI."""
+import argparse
+import re
+from pathlib import Path
+from io import BytesIO
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
+    def press(slot):
+        if touch:
+            tap(1206, 250 + slot * 108)
+        else:
+            page.keyboard.press(str(slot + 1))
+    def restart():
+        tap(1222, 56)
+        page.wait_for_timeout(200)
+        mark = len(logs)
+        tap(740, 470)
+        wait("Practice started", mark)
+    def gold_popup(label):
+        page.wait_for_timeout(130)
+        frame = shot(label)
+        region = frame.crop((round(left+440*scale), round(top+138*scale),
+                             round(left+840*scale), round(top+204*scale)))
+        gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
+        assert gold >= max(3, int(8*scale*scale)), (label, gold)
+
+    mark = len(logs)
+    press(1)
+    wait("Skill used TELEPORT", mark)
+    gold_popup("teleport-popup")
+    wait("Teleport perfect 0", mark)
+    wait("Teleport perfect 1", mark)
+    wait("Teleport audio 0", mark)
+    wait("Teleport audio 1", mark)
+    effects = logs[mark:]
+    assert sum(x.startswith("Skill used TELEPORT") for x in effects)==1, effects
+    perfect = [x for x in effects if x.startswith("Teleport perfect ")]
+    audio = [x for x in effects if x.startswith("Teleport audio ")]
+    assert len(perfect)==len(audio)==2, (perfect, audio)
+    for p,a in zip(perfect,audio):
+        p_match = re.match(r"Teleport perfect (\d+) at (-?[\d.]+)",p)
+        a_match = re.match(r"Teleport audio (\d+) scheduled (-?[\d.]+) actual (-?[\d.]+)",a)
+        assert p_match and a_match and p_match[1]==a_match[1], (p,a)
+        assert float(p_match[2]) < float(a_match[2]), (p,a)
+        assert -0.000001 <= float(a_match[3])-float(a_match[2]) < 0.30, a
+    mark=len(logs)
+    press(2)
+    wait("Skill unavailable REWIND",mark)
+    mark=len(logs)
+    press(0)
+    wait("Skill used SLOW",mark)
+    gold_popup("slow-popup")
+    press(1)
+    wait("Skill unavailable TELEPORT",mark)
+    press(2)
+    wait("Skill unavailable REWIND",mark)
+    assert not any(x.startswith("Skill used TELEPORT") or x.startswith("Skill used REWIND") for x in logs[mark:]), logs[mark:]
+    restart()
+    # With no protected notes the original rewind remains usable:
+    # countdown (3s) + first edge crossing (3.25s), no manual inputs.
+    page.wait_for_timeout(6900)
+    mark=len(logs)
+    press(2)
+    wait("Skill used REWIND",mark)
+    gold_popup("rewind-popup")
+    restart()
+    print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock and gold popups",flush=True)
+
+def scenario(browser, url, name, width, height, touch, out):
+    context=browser.new_context(viewport={"width":width,"height":height},
+                                is_mobile=touch,has_touch=touch,device_scale_factor=1)
+    page=context.new_page()
+    logs,errors=[],[]
+    page.on("console",lambda m:(logs.append(m.text),errors.append(m.text) if m.type=="error" else None))
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    try:
+        page.goto(url,wait_until="load",timeout=60000)
+        page.wait_for_function("!document.getElementById('status')",timeout=60000)
+        page.wait_for_timeout(500)
+        box=page.locator("canvas").bounding_box()
+        scale=min(box["width"]/1280,box["height"]/720)
+        left=box["x"]+(box["width"]-1280*scale)/2
+        top=box["y"]+(box["height"]-720*scale)/2
+        def tap(x,y):
+            (page.touchscreen.tap if touch else page.mouse.click)(left+x*scale,top+y*scale)
+        def wait(prefix,mark=0):
+            for _ in range(150):
+                if any(s.startswith(prefix) for s in logs[mark:]): return
+                page.wait_for_timeout(100)
+            raise AssertionError((prefix,logs[-20:],errors))
+        def shot(label):
+            data=page.screenshot()
+            if out: (out/f"{name}-{label}.png").write_bytes(data)
+            return Image.open(BytesIO(data)).convert("RGB")
+        tap(1138,556)
+        wait("Practice started")
+        exercise_skills(page,touch,tap,wait,shot,logs,scale,left,top)
+        assert not errors, errors
+    finally:
+        context.close()
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--url",default="http://127.0.0.1:8080/")
+    p.add_argument("--chromium")
+    p.add_argument("--screenshots",type=Path)
+    args=p.parse_args()
+    if args.screenshots: args.screenshots.mkdir(parents=True,exist_ok=True)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=args.chromium,args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        for case in [("desktop",1280,720,False),("mobile-landscape",844,390,True),("mobile-portrait",390,844,True)]:
+            scenario(browser,args.url,*case,args.screenshots)
+        browser.close()
+if __name__=="__main__": main()
