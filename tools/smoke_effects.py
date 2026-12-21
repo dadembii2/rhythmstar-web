@@ -1,5 +1,6 @@
 """WebGL skill and popup smoke checks (PC and mobile), using only public UI."""
 import argparse
+import base64
 import re
 from pathlib import Path
 from io import BytesIO
@@ -7,6 +8,30 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
+    # Observe compositor frames before the skill press. Waiting for an
+    # on-demand screenshot can miss a short animation on shared CI runners.
+    cdp = page.context.new_cdp_session(page)
+    capture = {"mark": -1, "expected": "", "best": 0}
+    def on_frame(event):
+        try:
+            if capture["mark"] >= 0 and any(
+                    item.startswith(capture["expected"]) for item in logs[capture["mark"]:]):
+                frame = Image.open(BytesIO(base64.b64decode(event["data"]))).convert("RGB")
+                vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+                sx, sy = frame.width/vw, frame.height/vh
+                region = frame.crop((round((left+440*scale)*sx),round((top+138*scale)*sy),
+                                     round((left+840*scale)*sx),round((top+204*scale)*sy)))
+                gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
+                capture["best"] = max(capture["best"], gold)
+        finally:
+            cdp.send("Page.screencastFrameAck", {"sessionId":event["sessionId"]})
+    cdp.on("Page.screencastFrame", on_frame)
+    def arm(name, mark):
+        capture.update(mark=mark, expected="Skill used "+name, best=0)
+        cdp.send("Page.startScreencast", {"format":"jpeg","quality":95,"everyNthFrame":1})
+    def finish_capture():
+        capture["mark"]=-1
+        cdp.send("Page.stopScreencast")
     def press(slot):
         if touch:
             tap(1206, 250 + slot * 108)
@@ -19,14 +44,31 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
         tap(740, 470)
         wait("Practice started", mark)
     def gold_popup(label):
-        page.wait_for_timeout(130)
-        frame = shot(label)
-        region = frame.crop((round(left+440*scale), round(top+138*scale),
-                             round(left+840*scale), round(top+204*scale)))
-        gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
-        assert gold >= max(3, int(8*scale*scale)), (label, gold)
+        # Capture the small popup area as soon as the skill usage is logged.
+        # CI rendering and a full-screen screenshot can consume much of its
+        # 0.9s lifetime; seek a visible frame without changing that lifetime.
+        clip = {"x":round(left+440*scale), "y":round(top+138*scale),
+                "width":max(1,round(400*scale)), "height":max(1,round(66*scale))}
+        best = 0
+        for _ in range(8):
+            if capture["best"] >= max(3,int(8*scale*scale)):
+                finish_capture()
+                shot(label)
+                return
+            region = Image.open(BytesIO(page.screenshot(clip=clip))).convert("RGB")
+            gold = sum(r>185 and g>120 and b<180 and r-g>12 for r,g,b in region.getdata())
+            best = max(best, gold)
+            if gold >= max(3, int(8*scale*scale)):
+                finish_capture()
+                shot(label)
+                return
+            page.wait_for_timeout(40)
+        assert max(best,capture["best"]) >= max(3,int(8*scale*scale)), (label,best,capture["best"])
+        finish_capture()
+        shot(label)
 
     mark = len(logs)
+    arm("TELEPORT",mark)
     press(1)
     wait("Skill used TELEPORT", mark)
     gold_popup("teleport-popup")
@@ -49,6 +91,7 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
     press(2)
     wait("Skill unavailable REWIND",mark)
     mark=len(logs)
+    arm("SLOW",mark)
     press(0)
     wait("Skill used SLOW",mark)
     gold_popup("slow-popup")
@@ -62,9 +105,11 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
     # countdown (3s) + first edge crossing (3.25s), no manual inputs.
     page.wait_for_timeout(6900)
     mark=len(logs)
+    arm("REWIND",mark)
     press(2)
     wait("Skill used REWIND",mark)
     gold_popup("rewind-popup")
+    cdp.detach()
     restart()
     print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock and gold popups",flush=True)
 

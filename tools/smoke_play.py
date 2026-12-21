@@ -30,12 +30,39 @@ def test(browser, name, width, height, touch):
             data=page.screenshot(path=str(OUTPUT/f"{name}-{label}.png"))
             return Image.open(BytesIO(data)).convert("RGB")
         def wait(prefix, mark=0):
-            for _ in range(150):
+            for _ in range(450 if prefix=="Result " else 150):
                 if any(s.startswith(prefix) for s in logs[mark:]):
                     return
                 page.wait_for_timeout(100)
             raise AssertionError((prefix, logs[-15:], errors))
         shot("menu")
+        def region(image, x, y, w, h):
+            return image.crop((round(left+x*scale),round(top+y*scale),
+                               round(left+(x+w)*scale),round(top+(y+h)*scale)))
+        # Settings use the same scene from the main menu and the pause modal.
+        tap(1197,40)
+        page.wait_for_timeout(350)
+        settings_on = shot("settings")
+        tap(807,320)
+        page.wait_for_timeout(180)
+        settings_off = shot("settings-off")
+        assert ImageChops.difference(region(settings_on,734,292,150,57),
+                                     region(settings_off,734,292,150,57)).getbbox(), "Sound toggle unchanged"
+        tap(807,320)
+        tap(99,54)
+        page.wait_for_timeout(250)
+        # Check the previously approved shop with its actual new coordinates.
+        tap(1105,40)
+        page.wait_for_timeout(350)
+        shop = shot("shop")
+        tap(945,408)
+        page.wait_for_timeout(400)
+        selected = shot("shop-character")
+        assert ImageChops.difference(region(shop,460,194,360,378),
+                                     region(selected,460,194,360,378)).getbbox(), "Shop preview unchanged"
+        tap(640,520)
+        tap(120,665)
+        page.wait_for_timeout(250)
         tap(1138,556)  # Practice, no records/rewards.
         wait("Practice started")
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top)
@@ -46,6 +73,13 @@ def test(browser, name, width, height, touch):
         still = shot("paused")
         page.wait_for_timeout(800)
         assert not ImageChops.difference(still,shot("paused-later")).getbbox(), "Paused frame changed"
+        tap(738,560)
+        page.wait_for_timeout(330)
+        from_pause = shot("paused-settings")
+        assert ImageChops.difference(still,from_pause).getbbox(), "Pause settings did not open"
+        tap(99,54)
+        page.wait_for_timeout(400)
+        assert not ImageChops.difference(still,shot("paused-return")).getbbox(), "Settings did not return to the frozen pause"
         tap(535,470)
         page.wait_for_timeout(750)
         assert ImageChops.difference(still,shot("resume")).getbbox(), "Resume failed"
@@ -62,7 +96,17 @@ def test(browser, name, width, height, touch):
         wait("Jump ",mark)
         tap(900,113)
         page.wait_for_timeout(250)
-        shot("tune")
+        tune = shot("tune")
+        tap(728,514)
+        tap(1045,575)
+        page.wait_for_timeout(150)
+        changed = shot("tune-edited")
+        assert ImageChops.difference(region(tune,660,462,530,76),
+                                     region(changed,660,462,530,76)).getbbox(), "Tune slider unchanged"
+        tap(905,660)  # Cancel the temporary edits.
+        page.wait_for_timeout(200)
+        tap(900,113)
+        page.wait_for_timeout(320)
         mark=len(logs)
         tap(1090,660)
         wait("Practice started",mark)
@@ -71,6 +115,18 @@ def test(browser, name, width, height, touch):
         wait("Autoplay started ",mark)
         wait("Jump ",mark)
         shot("autoplay")
+        wait("Result ",mark)
+        assert any("reward 0 practice=true auto=true" in item for item in logs[mark:]), logs[-10:]
+        page.wait_for_timeout(500)
+        shot("result")
+        mark=len(logs)
+        tap(530,657)
+        wait("Autoplay started ",mark)
+        wait("Result ",mark)
+        page.wait_for_timeout(450)
+        tap(749,657)
+        page.wait_for_timeout(400)
+        shot("song-list")
         for suffix in ["index.js","index.wasm","index.pck"]:
             assert any(k.endswith(suffix) and v==200 for k,v in statuses.items()), (suffix,statuses)
         assert not [pair for pair in statuses.items() if pair[1]>=400], statuses
