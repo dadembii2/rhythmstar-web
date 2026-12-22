@@ -37,3 +37,32 @@ jobs:
             smoke-results/
             web-server.log
           if-no-files-found: ignore
+
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Assemble candidate and SLICE-25 reference
+        run: |
+          git worktree add --detach _baseline fdfc4475fcf444b369f45ce214de522075d6f4b5
+          python _baseline/tools/assemble_site.py _base_site
+          python tools/assemble_site.py _candidate_site
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Compare loopback loading and browser frame intervals
+        run: python tools/benchmark_slice26.py _base_site _candidate_site
+      - name: Capture browser performance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slice26-performance-results
+          path: performance-results/
+          if-no-files-found: ignore
