@@ -12,9 +12,11 @@ def play_points(box_width, scale):
     slope = (VANISH[1] - RIM[1]) / (VANISH[0] - RIM[0])
     x = 1280 + margin - 84
     y = RIM[1] + (x - RIM[0]) * slope + (46 + 12) * hypot(1, slope)
+    step = min(106, (622 - y) / 3)  # four buttons: three skills, then the ability
     return {
         "pause": (62 + corner, 53),
         "tune": (186 + corner, 53),
         "auto": (338 + corner, 53),
-        "skills": [(x, y + 106 * slot) for slot in range(3)],
+        "skills": [(x, y + step * slot) for slot in range(3)],
+        "ability": (x, y + step * 3),
     }

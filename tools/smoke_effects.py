@@ -112,6 +112,19 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     gold_popup("rewind-popup")
     cdp.detach()
     restart()
+    # Character ability (fairy by default): fourth button or key 4, once per play.
+    def ability():
+        if touch: tap(*ui["ability"])
+        else: page.keyboard.press("4")
+    mark=len(logs)
+    ability()
+    wait("Ability used ",mark)
+    page.wait_for_timeout(350)
+    shot("ability")
+    ability()
+    page.wait_for_timeout(300)
+    assert sum(x.startswith("Ability used ") for x in logs[mark:])==1, logs[mark:]
+    restart()
     print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock and gold popups",flush=True)
 
 def scenario(browser, url, name, width, height, touch, out):
