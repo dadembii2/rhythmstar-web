@@ -6,8 +6,9 @@ from pathlib import Path
 from io import BytesIO
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from play_layout import play_points
 
-def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
+def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     # Observe compositor frames before the skill press. Waiting for an
     # on-demand screenshot can miss a short animation on shared CI runners.
     cdp = page.context.new_cdp_session(page)
@@ -34,11 +35,11 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top):
         cdp.send("Page.stopScreencast")
     def press(slot):
         if touch:
-            tap(1206, 250 + slot * 108)
+            tap(*ui["skills"][slot])
         else:
             page.keyboard.press(str(slot + 1))
     def restart():
-        tap(1222, 56)
+        tap(*ui["pause"])
         page.wait_for_timeout(200)
         mark = len(logs)
         tap(740, 470)
@@ -141,7 +142,7 @@ def scenario(browser, url, name, width, height, touch, out):
             return Image.open(BytesIO(data)).convert("RGB")
         tap(1138,556)
         wait("Practice started")
-        exercise_skills(page,touch,tap,wait,shot,logs,scale,left,top)
+        exercise_skills(page,touch,tap,wait,shot,logs,scale,left,top,play_points(box["width"],scale))
         assert not errors, errors
     finally:
         context.close()
