@@ -76,9 +76,13 @@ def measure(browser, url, viewport, touch, capture):
         left=box["x"]+(box["width"]-1280*scale)/2
         top=box["y"]+(box["height"]-720*scale)/2
         (page.touchscreen.tap if touch else page.mouse.click)(left+1138*scale, top+556*scale)
-        deadline=time.monotonic()+15
+        deadline=time.monotonic()+60  # candidates with a loading transition start the session later
         while not any(s.startswith("Practice started") for s in logs):
             if time.monotonic()>deadline: raise RuntimeError("Practice did not start")
+            page.wait_for_timeout(100)
+        # Baselines without the loading gate never print this; wait briefly for it, then measure play.
+        gate_deadline=time.monotonic()+5
+        while not any(s.startswith("Gate revealed") for s in logs) and time.monotonic()<gate_deadline:
             page.wait_for_timeout(100)
         page.wait_for_timeout(1200)
         page.screenshot(path=str(capture))

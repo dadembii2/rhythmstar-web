@@ -30,7 +30,8 @@ def test(browser, name, width, height, touch):
             data=page.screenshot(path=str(OUTPUT/f"{name}-{label}.png"))
             return Image.open(BytesIO(data)).convert("RGB")
         def wait(prefix, mark=0):
-            for _ in range(450 if prefix=="Result " else 150):
+            # The loading gate lasts ~5.5 s of game time; slow CI frames stretch it.
+            for _ in range(450 if prefix in ("Result ","Practice started","Gate revealed") else 150):
                 if any(s.startswith(prefix) for s in logs[mark:]):
                     return
                 page.wait_for_timeout(100)
