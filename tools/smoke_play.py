@@ -3,6 +3,7 @@ from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+from play_layout import play_points
 from smoke_effects import exercise_skills
 
 OUTPUT = Path("smoke-results")
@@ -24,6 +25,7 @@ def test(browser, name, width, height, touch):
         scale = min(box["width"]/1280, box["height"]/720)
         left = box["x"]+(box["width"]-1280*scale)/2
         top = box["y"]+(box["height"]-720*scale)/2
+        ui = play_points(box["width"], scale)
         def tap(x,y):
             (page.touchscreen.tap if touch else page.mouse.click)(left+x*scale,top+y*scale)
         def shot(label):
@@ -67,10 +69,10 @@ def test(browser, name, width, height, touch):
         tap(1138,556)  # Practice, no records/rewards.
         wait("Practice started")
         wait("Gate revealed")  # the loading transition runs before the play screen is visible
-        exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top)
+        exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
         page.wait_for_timeout(3200)
         shot("play")
-        tap(1222,56)
+        tap(*ui["pause"])
         page.wait_for_timeout(400)
         still = shot("paused")
         page.wait_for_timeout(800)
@@ -96,7 +98,7 @@ def test(browser, name, width, height, touch):
             page.wait_for_timeout(500)
             page.keyboard.up("Space")
         wait("Jump ",mark)
-        tap(900,113)
+        tap(*ui["tune"])
         page.wait_for_timeout(250)
         tune = shot("tune")
         tap(728,514)
@@ -107,13 +109,13 @@ def test(browser, name, width, height, touch):
                                      region(changed,660,462,530,76)).getbbox(), "Tune slider unchanged"
         tap(905,660)  # Cancel the temporary edits.
         page.wait_for_timeout(200)
-        tap(900,113)
+        tap(*ui["tune"])
         page.wait_for_timeout(320)
         mark=len(logs)
         tap(1090,660)
         wait("Practice started",mark)
         mark=len(logs)
-        tap(1080,113)
+        tap(*ui["auto"])
         wait("Autoplay started ",mark)
         wait("Jump ",mark)
         shot("autoplay")
