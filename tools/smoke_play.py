@@ -65,6 +65,7 @@ def test(browser, name, width, height, touch):
         page.wait_for_timeout(250)
         tap(1138,556)  # Practice, no records/rewards.
         wait("Practice started")
+        wait("Gate revealed")  # the loading transition runs before the play screen is visible
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top)
         page.wait_for_timeout(3200)
         shot("play")
