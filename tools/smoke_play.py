@@ -47,12 +47,12 @@ def test(browser, name, width, height, touch):
         tap(1197,40)
         page.wait_for_timeout(350)
         settings_on = shot("settings")
-        tap(807,320)
+        tap(807,243)
         page.wait_for_timeout(180)
         settings_off = shot("settings-off")
-        assert ImageChops.difference(region(settings_on,734,292,150,57),
-                                     region(settings_off,734,292,150,57)).getbbox(), "Sound toggle unchanged"
-        tap(807,320)
+        assert ImageChops.difference(region(settings_on,734,214,150,57),
+                                     region(settings_off,734,214,150,57)).getbbox(), "Sound toggle unchanged"
+        tap(807,243)
         tap(99,54)
         page.wait_for_timeout(250)
         # Check the previously approved shop with its actual new coordinates.
