@@ -128,14 +128,22 @@ def test(browser, name, width, height, touch):
         shot("autoplay")
         wait("Result ",mark)
         assert any("reward 0 practice=true auto=true" in item for item in logs[mark:]), logs[-10:]
-        page.wait_for_timeout(500)
-        shot("result")
+        page.wait_for_timeout(3200)
+        summary = shot("result")
+        tap(640,642)
+        page.wait_for_timeout(400)
+        details = shot("result-details")
+        assert ImageChops.difference(region(summary,82,147,1110,363),
+                                     region(details,82,147,1110,363)).getbbox(), "Result details did not open"
+        tap(640,642)
+        page.wait_for_timeout(250)
+        shot("result-summary")
         mark=len(logs)
-        tap(530,657)
+        tap(358,642)
         wait("Autoplay started ",mark)
         wait("Result ",mark)
-        page.wait_for_timeout(450)
-        tap(749,657)
+        page.wait_for_timeout(3200)
+        tap(922,642)
         page.wait_for_timeout(400)
         shot("song-list")
         for suffix in ["index.js","index.wasm","index.pck"]:
