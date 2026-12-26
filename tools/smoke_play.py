@@ -89,15 +89,21 @@ def test(browser, name, width, height, touch):
         page.wait_for_timeout(750)
         assert ImageChops.difference(still,shot("resume")).getbbox(), "Resume failed"
         mark = len(logs)
-        if touch:
-            cdp=context.new_cdp_session(page)
-            cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[{"x":left+700*scale,"y":top+540*scale}]})
-            page.wait_for_timeout(500)
-            cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
-        else:
-            page.keyboard.down("Space")
-            page.wait_for_timeout(500)
-            page.keyboard.up("Space")
+        cdp = context.new_cdp_session(page) if touch else None
+        # While the character walks a link the game takes a press as a tap, never
+        # as a charge. The first link passes about now, so press until one jumps.
+        for _ in range(4):
+            if touch:
+                cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[{"x":left+700*scale,"y":top+540*scale}]})
+                page.wait_for_timeout(500)
+                cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
+            else:
+                page.keyboard.down("Space")
+                page.wait_for_timeout(500)
+                page.keyboard.up("Space")
+            page.wait_for_timeout(300)
+            if any(s.startswith("Jump ") for s in logs[mark:]):
+                break
         wait("Jump ",mark)
         tap(*ui["tune"])
         page.wait_for_timeout(250)
