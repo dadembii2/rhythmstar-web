@@ -1,5 +1,8 @@
 """Black-box smoke test of the public Godot Web build (no source repository access)."""
 from io import BytesIO
+import hashlib, json
+from pathlib import Path
+MANIFEST = json.loads(Path("web-manifest.json").read_text())
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -18,7 +21,10 @@ def test(browser, name, width, height, touch):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: statuses.update({r.url: r.status}))
     try:
-        page.goto("http://127.0.0.1:8080/", wait_until="load", timeout=60000)
+        base = "https://dadembii2.github.io/rhythmstar-web/"
+        received = {}
+        page.on("response", lambda response: received.update({response.url:response}))
+        page.goto(base, wait_until="load", timeout=60000)
         page.wait_for_function("!document.getElementById('status')", timeout=60000)
         page.wait_for_timeout(500)
         box = page.locator("canvas").bounding_box()
@@ -40,6 +46,13 @@ def test(browser, name, width, height, touch):
                 page.wait_for_timeout(100)
             raise AssertionError((prefix, logs[-15:], errors))
         shot("menu")
+        for filename in ("index.html","index.js","index.wasm","index.pck"):
+            url = base if filename=="index.html" else base + filename
+            data = received[url].body()
+            digest = hashlib.sha256(data).hexdigest()
+            print("LIVE", name, url, len(data), digest, flush=True)
+            assert digest == MANIFEST["files"][filename]["sha256"], filename
+        print("LIVE SOURCE", MANIFEST["source_commit"],flush=True)
         def region(image, x, y, w, h):
             return image.crop((round(left+x*scale),round(top+y*scale),
                                round(left+(x+w)*scale),round(top+(y+h)*scale)))
