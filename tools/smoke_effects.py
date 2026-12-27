@@ -112,20 +112,21 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     gold_popup("rewind-popup")
     cdp.detach()
     restart()
-    # Character ability (fairy by default): fourth button or key 4, once per play.
+    # Character ability (fairy by default): fourth button or key 4. SLICE-49: the gauge
+    # starts at 50 % and one use costs 100 %, so a press at the start must do nothing.
+    # (Spending a full gauge is covered by the Godot headless tests.)
     def ability():
         if touch: tap(*ui["ability"])
         else: page.keyboard.press("4")
     mark=len(logs)
     ability()
-    wait("Ability used ",mark)
     page.wait_for_timeout(350)
     shot("ability")
     ability()
     page.wait_for_timeout(300)
-    assert sum(x.startswith("Ability used ") for x in logs[mark:])==1, logs[mark:]
+    assert not any(x.startswith("Ability used ") for x in logs[mark:]), logs[mark:]
     restart()
-    print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock and gold popups",flush=True)
+    print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock, gold popups and the 50 % ability gauge",flush=True)
 
 def scenario(browser, url, name, width, height, touch, out):
     context=browser.new_context(viewport={"width":width,"height":height},
