@@ -12,8 +12,9 @@ For local testing, run `python3 tools/assemble_site.py _site` and `python3 -m ht
 
 
 ## Post-deployment verification
-`Verify deployed RhythmStar Web` runs after Pages completes, at 04:00/16:00 UTC,
-and manually. It binds evidence to the latest successful Pages main commit,
+Every game release requires a Web PR linked to the source PR. Pages assembles the export and checks the published manifest and HTML once after deployment.
+Only the source promotion agent starts full verification via workflow_dispatch on main or a new ops-verify/<web-sha> branch pointing to current main. Use one trigger per candidate. PRs touching validator code only run validator unit tests.
+It binds evidence to the latest successful Pages main commit,
 verifies the published manifest and each export file before and after testing,
 runs the existing full desktop/mobile portrait/mobile landscape play scenarios
 against HTTPS (not loopback), and checks the browser-loaded JS/PCK/WASM hashes.
@@ -21,8 +22,7 @@ Performance measures cold/warm readiness and frame intervals in the same
 runner, comparing the public build to its identical reconstructed local build.
 The public readiness budget is 60s per run; at least 10 frames per sample,
 median p95 per phase <= max(50ms, 2x local) and <= 250ms. These are CI
-guardrails, not physical-device FPS targets. The original pre-deploy smoke
-and SLICE-25 comparison remain mandatory and unchanged in scope.
+guardrails, not physical-device FPS targets. SLICE-25 comparison runs during source promotion.
 Download `live-production-evidence-<run>-<attempt>`; require successful
 validator and production jobs, exact web/source SHA, 3/3 smoke scenarios,
 18 performance measurements, and both integrity results before source promotion.
