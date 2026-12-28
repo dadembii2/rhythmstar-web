@@ -60,15 +60,22 @@ def frames(page):
             "p95_ms":pct(.95),"p99_ms":pct(.99),
             "over_33_3ms":sum(v>33.3 for v in values),"over_50ms":sum(v>50 for v in values)}
 
-def measure(browser, url, viewport, touch, capture):
+def measure(browser, url, viewport, touch, capture, expected_source=None):
     context = browser.new_context(viewport=viewport, is_mobile=touch, has_touch=touch, device_scale_factor=1)
     page = context.new_page()
     logs, errors = [], []
     page.on("console",lambda m: logs.append(m.text))
     page.on("pageerror",lambda e: errors.append(str(e)))
+    if expected_source is not None:
+        page.on("console",lambda m: errors.append(m.text) if m.type=="error" else None)
+        page.on("response",lambda r: errors.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 else None)
     try:
         cold = ready(page,url)
+        if expected_source is not None:
+            assert page.url == url and page.locator('meta[name="rhythmstar-source"]').get_attribute("content") == expected_source
         warm = ready(page,url,reload=True)
+        if expected_source is not None:
+            assert page.url == url and page.locator('meta[name="rhythmstar-source"]').get_attribute("content") == expected_source
         page.wait_for_timeout(500)
         menu = frames(page)
         box=page.locator("canvas").bounding_box()
@@ -115,3 +122,4 @@ def main():
         browser.close()
 if __name__=="__main__":
     main()
+

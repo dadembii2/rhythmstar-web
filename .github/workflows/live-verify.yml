@@ -1,0 +1,102 @@
+name: Verify deployed RhythmStar Web
+on:
+  workflow_run:
+    workflows: ["Deploy rhythmStar Web"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '0 4,16 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/live-verify.yml'
+      - 'tools/verify_live.py'
+      - 'tools/test_verify_live.py'
+      - 'tools/benchmark_live.py'
+      - 'tools/benchmark_slice26.py'
+      - 'tools/smoke_play.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: live-verification-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  validator-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m unittest discover -s tools -p test_verify_live.py
+  production:
+    if: github.event_name != 'pull_request'
+    needs: validator-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bind evidence to latest successful Pages deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p live-evidence
+          git rev-parse HEAD > live-evidence/web-sha.txt
+          cat > "$RUNNER_TEMP/check-deployment.sh" <<'SH'
+          set -euo pipefail
+          expected=$(cat live-evidence/web-sha.txt)
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$actual" = "$expected"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0] | {id,head_sha,conclusion,status,html_url}' > live-evidence/deployment-current.json
+          jq -e --arg sha "$expected" '.head_sha == $sha and .conclusion == "success" and .status == "completed"' live-evidence/deployment-current.json
+          SH
+          bash "$RUNNER_TEMP/check-deployment.sh"
+          cp live-evidence/deployment-current.json live-evidence/deployment-before.json
+          cp web-manifest.json live-evidence/
+      - name: Assemble and check all local export files
+        run: python tools/assemble_site.py _site
+      - name: Verify public HTTPS manifest and SHA-256 before play
+        run: python tools/verify_live.py --web-sha "$(cat live-evidence/web-sha.txt)" --attempts 6 --output live-evidence/integrity-before.json
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+      - name: PC and mobile real-URL play
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/smoke_play.py --url https://dadembii2.github.io/rhythmstar-web/ | tee live-evidence/smoke.log
+          for case in desktop mobile-landscape mobile-portrait; do
+            grep -F "PASS $case boot," live-evidence/smoke.log
+          done
+      - name: PC and mobile real-URL performance
+        run: python tools/benchmark_live.py _site
+      - name: Repeat public integrity and deployment identity checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/verify_live.py --web-sha "$(cat live-evidence/web-sha.txt)" --output live-evidence/integrity-after.json
+          bash "$RUNNER_TEMP/check-deployment.sh"
+          cmp live-evidence/deployment-before.json live-evidence/deployment-current.json
+          jq -e '.status == "pass" and (.runs | length == 18)' live-performance/metrics.json
+          echo "PRODUCTION VERIFIED: $(cat live-evidence/web-sha.txt) / $(jq -r .source_commit web-manifest.json)"
+      - name: Publish exact candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-production-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            live-evidence/
+            smoke-results/
+            live-performance/
+          if-no-files-found: error

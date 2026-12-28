@@ -23,7 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Reassemble and verify Godot Web export
-        run: python3 tools/assemble_site.py _site
+        run: |
+          python3 tools/assemble_site.py _site
+          cp web-manifest.json _site/web-manifest.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
@@ -34,3 +36,4 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+
