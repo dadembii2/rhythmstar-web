@@ -6,7 +6,7 @@ from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 from play_layout import play_points
 from smoke_effects import exercise_skills
-from verify_live import PUBLIC_URL, load_manifest, assert_browser_files
+from verify_live import PUBLIC_URL, load_manifest, BrowserExportCapture
 
 OUTPUT = Path("smoke-results")
 OUTPUT.mkdir(exist_ok=True)
@@ -15,16 +15,17 @@ def test(browser, name, width, height, touch, url, manifest):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   is_mobile=touch, has_touch=touch, device_scale_factor=1)
     page = context.new_page()
-    logs, errors, statuses, responses = [], [], {}, []
+    logs, errors, statuses = [], [], {}
     page.on("console", lambda m: (logs.append(m.text), errors.append(m.text) if m.type == "error" else None))
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("response", lambda r: (statuses.update({r.url: r.status}), responses.append(r)))
+    page.on("response", lambda r: statuses.update({r.url: r.status}))
+    capture = BrowserExportCapture(page, url) if manifest is not None else None
     try:
         page.goto(url, wait_until="load", timeout=60000)
         page.wait_for_function("!document.getElementById('status')", timeout=60000)
         page.wait_for_timeout(500)
         if manifest is not None:
-            assert_browser_files(page, responses, manifest, url)
+            capture.verify(page, manifest)
         box = page.locator("canvas").bounding_box()
         scale = min(box["width"]/1280, box["height"]/720)
         left = box["x"]+(box["width"]-1280*scale)/2

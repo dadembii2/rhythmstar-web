@@ -1,12 +1,13 @@
 """Fail closed when public Pages files differ from the checked-out manifest."""
 import argparse
+import base64
 import hashlib
 import json
 import re
 import subprocess
 import time
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 PUBLIC_URL = "https://dadembii2.github.io/rhythmstar-web/"
 REQUIRED = {"index.html", "index.js", "index.pck", "index.wasm",
@@ -72,15 +73,37 @@ def verify(raw, manifest, url=PUBLIC_URL, require_public_manifest=True):
     return files
 
 
-def assert_browser_files(page, responses, manifest, url):
-    if page.url != url or page.locator('meta[name="rhythmstar-source"]').get_attribute("content") != manifest["source_commit"]:
-        raise AssertionError("browser loaded wrong origin or source")
-    for name in ("index.js", "index.pck", "index.wasm"):
-        expected_url = urljoin(url, name)
-        match = [r for r in responses if r.url == expected_url and r.status == 200]
-        if not match:
-            raise AssertionError(f"missing browser response: {expected_url}")
-        check_bytes(name, match[-1].body(), manifest["files"][name])
+class BrowserExportCapture:
+    """Capture actual Chromium network bodies, allowing for large WASM/PCK."""
+    def __init__(self, page, url):
+        self.url = url
+        self.responses = {}
+        self.finished = set()
+        self.session = page.context.new_cdp_session(page)
+        self.session.on("Network.responseReceived", self._response)
+        self.session.on("Network.loadingFinished", lambda e: self.finished.add(e["requestId"]))
+        self.session.send("Network.enable", {
+            "maxTotalBufferSize": 128 * 1024 * 1024,
+            "maxResourceBufferSize": 64 * 1024 * 1024,
+        })
+
+    def _response(self, event):
+        response = event["response"]
+        for name in ("index.js", "index.pck", "index.wasm"):
+            if response["url"] == urljoin(self.url, name) and response["status"] == 200:
+                self.responses[name] = event["requestId"]
+
+    def verify(self, page, manifest):
+        if page.url != self.url or page.locator('meta[name="rhythmstar-source"]').get_attribute("content") != manifest["source_commit"]:
+            raise AssertionError("browser loaded wrong origin or source")
+        for name in ("index.js", "index.pck", "index.wasm"):
+            request_id = self.responses.get(name)
+            if not request_id or request_id not in self.finished:
+                raise AssertionError(f"missing or unfinished browser response: {name}")
+            response = self.session.send("Network.getResponseBody", {"requestId": request_id})
+            data = base64.b64decode(response["body"]) if response["base64Encoded"] else response["body"].encode("utf-8")
+            check_bytes(name, data, manifest["files"][name])
+        self.session.detach()
 
 
 def main():

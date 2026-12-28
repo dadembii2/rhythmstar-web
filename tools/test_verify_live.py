@@ -1,7 +1,7 @@
 import hashlib
 import unittest
-from unittest.mock import patch
-from verify_live import check_bytes, check_html, load_manifest, verify, PUBLIC_URL
+from unittest.mock import patch, MagicMock
+from verify_live import check_bytes, check_html, load_manifest, verify, PUBLIC_URL, BrowserExportCapture
 from benchmark_live import enforce
 
 
@@ -31,6 +31,21 @@ class VerifyTests(unittest.TestCase):
         with patch("verify_live.fetch", side_effect=[raw, b"wrong"]):
             with self.assertRaisesRegex(ValueError, "actual bytes"):
                 verify(raw, m)
+
+    def test_browser_capture_fails_closed(self):
+        page = MagicMock()
+        page.url = PUBLIC_URL
+        _, m = load_manifest()
+        page.locator.return_value.get_attribute.return_value = m["source_commit"]
+        capture = BrowserExportCapture(page, PUBLIC_URL)
+        with self.assertRaisesRegex(AssertionError, "missing or unfinished"):
+            capture.verify(page, m)
+        for name in ("index.js", "index.pck", "index.wasm"):
+            capture._response({"requestId": name, "response": {"url": PUBLIC_URL + name, "status": 200}})
+            capture.finished.add(name)
+        capture.session.send.return_value = {"body": "bogus", "base64Encoded": False}
+        with self.assertRaisesRegex(ValueError, "actual bytes"):
+            capture.verify(page, m)
 
     def test_perf_gate(self):
         def sample(p95=20, samples=100, cold=1000):
