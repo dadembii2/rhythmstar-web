@@ -36,4 +36,11 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-
+      - name: Check the published candidate once
+        run: |
+          set -euo pipefail
+          url="https://dadembii2.github.io/rhythmstar-web"
+          curl -fsSL --max-time 45 "$url/web-manifest.json?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live.json"
+          cmp web-manifest.json "$RUNNER_TEMP/live.json"
+          curl -fsSL --max-time 45 "$url/?v=$GITHUB_SHA" -o "$RUNNER_TEMP/live.html"
+          cmp _site/index.html "$RUNNER_TEMP/live.html"
