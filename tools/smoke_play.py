@@ -1,15 +1,17 @@
 """Black-box smoke test of the public Godot Web build (no source repository access)."""
+import argparse
 from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 from play_layout import play_points
 from smoke_effects import exercise_skills
+from verify_live import PUBLIC_URL, load_manifest, BrowserExportCapture
 
 OUTPUT = Path("smoke-results")
 OUTPUT.mkdir(exist_ok=True)
 
-def test(browser, name, width, height, touch):
+def test(browser, name, width, height, touch, url, manifest):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   is_mobile=touch, has_touch=touch, device_scale_factor=1)
     page = context.new_page()
@@ -17,10 +19,13 @@ def test(browser, name, width, height, touch):
     page.on("console", lambda m: (logs.append(m.text), errors.append(m.text) if m.type == "error" else None))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: statuses.update({r.url: r.status}))
+    capture = BrowserExportCapture(page, url) if manifest is not None else None
     try:
-        page.goto("http://127.0.0.1:8080/", wait_until="load", timeout=60000)
+        page.goto(url, wait_until="load", timeout=60000)
         page.wait_for_function("!document.getElementById('status')", timeout=60000)
         page.wait_for_timeout(500)
+        if manifest is not None:
+            capture.verify(page, manifest)
         box = page.locator("canvas").bounding_box()
         scale = min(box["width"]/1280, box["height"]/720)
         left = box["x"]+(box["width"]-1280*scale)/2
@@ -159,8 +164,13 @@ def test(browser, name, width, height, touch):
         context.close()
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", choices=["http://127.0.0.1:8080/", PUBLIC_URL], default="http://127.0.0.1:8080/")
+    args = parser.parse_args()
+    manifest = load_manifest()[1] if args.url == PUBLIC_URL else None
     with sync_playwright() as pw:
         browser=pw.chromium.launch(args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         for case in [("desktop",1280,720,False),("mobile-landscape",844,390,True),("mobile-portrait",390,844,True)]:
-            test(browser,*case)
+            test(browser,*case,args.url,manifest)
         browser.close()
+
