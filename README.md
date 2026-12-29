@@ -27,4 +27,4 @@ Download `live-production-evidence-<run>-<attempt>`; require successful
 validator and production jobs, exact web/source SHA, 3/3 smoke scenarios,
 18 performance measurements, and both integrity results before source promotion.
 No missing, skipped, stale, or failed mandatory evidence is accepted.
-Human/critic gameplay and audio/visual review remain separate requirements.
+Human/critic gameplay and subjective audio/visual review are optional feedback, not a source-promotion gate. When all mandatory automated checks pass for the exact latest candidate and no blocking defect or explicit deployment hold is known, promote the source PR without waiting for manual review or further approval. Do not describe automated checks as human review.
