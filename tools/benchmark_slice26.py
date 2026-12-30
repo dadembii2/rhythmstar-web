@@ -60,7 +60,7 @@ def frames(page):
             "p95_ms":pct(.95),"p99_ms":pct(.99),
             "over_33_3ms":sum(v>33.3 for v in values),"over_50ms":sum(v>50 for v in values)}
 
-def measure(browser, url, viewport, touch, capture, expected_source=None, practice_point=(740,609)):
+def measure(browser, url, viewport, touch, capture, expected_source=None, practice_point=(1196,585)):
     context = browser.new_context(viewport=viewport, is_mobile=touch, has_touch=touch, device_scale_factor=1)
     page = context.new_page()
     logs, errors = [], []
@@ -115,7 +115,7 @@ def main():
                 if repeat%2: pair.reverse()
                 for version,url in pair:
                     record={"viewport":name,"repeat":repeat,"version":version}
-                    record.update(measure(browser,url,{"width":w,"height":h},touch,args.output/f"{name}-{version}-{repeat}.png", practice_point=(1138,556) if version=="base" else (740,609)))
+                    record.update(measure(browser,url,{"width":w,"height":h},touch,args.output/f"{name}-{version}-{repeat}.png", practice_point=(1138,556) if version=="base" else (1196,585)))
                     results["runs"].append(record)
                     print(json.dumps(record),flush=True)
                     (args.output/"metrics.json").write_text(json.dumps(results,indent=2)+"\n",encoding="utf-8")

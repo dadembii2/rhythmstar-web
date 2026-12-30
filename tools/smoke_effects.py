@@ -158,7 +158,7 @@ def scenario(browser, url, name, width, height, touch, out):
             data=page.screenshot()
             if out: (out/f"{name}-{label}.png").write_bytes(data)
             return Image.open(BytesIO(data)).convert("RGB")
-        tap(740,609)
+        tap(1196,585)
         wait("Practice started")
         exercise_skills(page,touch,tap,wait,shot,logs,scale,left,top,play_points(box["width"],scale))
         assert not errors, errors
