@@ -101,11 +101,11 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     arm("SLOW",mark)
     press(0)
     wait("Skill used SLOW",mark)
-    gold_popup("slow-popup")
     press(1)
     wait("Skill unavailable TELEPORT",mark)
     press(2)
     wait("Skill unavailable GAUGE X2",mark)
+    gold_popup("slow-popup")
     assert not any(x.startswith("Skill used TELEPORT") or x.startswith("Skill used GAUGE X2") for x in logs[mark:]), logs[mark:]
     restart()
     mark=len(logs)
@@ -158,7 +158,7 @@ def scenario(browser, url, name, width, height, touch, out):
             data=page.screenshot()
             if out: (out/f"{name}-{label}.png").write_bytes(data)
             return Image.open(BytesIO(data)).convert("RGB")
-        tap(1138,556)
+        tap(740,609)
         wait("Practice started")
         exercise_skills(page,touch,tap,wait,shot,logs,scale,left,top,play_points(box["width"],scale))
         assert not errors, errors

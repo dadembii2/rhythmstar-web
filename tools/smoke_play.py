@@ -49,7 +49,7 @@ def test(browser, name, width, height, touch, url, manifest):
             return image.crop((round(left+x*scale),round(top+y*scale),
                                round(left+(x+w)*scale),round(top+(y+h)*scale)))
         # Settings use the same scene from the main menu and the pause modal.
-        tap(1197,40)
+        tap(1233,49)
         page.wait_for_timeout(350)
         settings_on = shot("settings")
         tap(807,243)
@@ -61,7 +61,7 @@ def test(browser, name, width, height, touch, url, manifest):
         tap(99,54)
         page.wait_for_timeout(250)
         # Check the previously approved shop with its actual new coordinates.
-        tap(1105,40)
+        tap(1123,52)
         page.wait_for_timeout(350)
         shop = shot("shop")
         tap(945,408)
@@ -72,7 +72,15 @@ def test(browser, name, width, height, touch, url, manifest):
         tap(640,520)
         tap(120,665)
         page.wait_for_timeout(250)
-        tap(1138,556)  # Practice, no records/rewards.
+        tap(1014,408)  # Preview the fox on its main-menu card.
+        page.wait_for_timeout(250)
+        fox_card = shot("menu-fox")
+        tap(755,408)  # Equip the always-owned fairy before the skill scenarios.
+        page.wait_for_timeout(250)
+        fairy_card = shot("menu-fairy")
+        assert ImageChops.difference(region(fox_card,1087,269,176,275),
+                                     region(fairy_card,1087,269,176,275)).getbbox(), "Character profile unchanged"
+        tap(740,609)  # Practice, no records/rewards.
         wait("Practice started")
         wait("Gate revealed")  # the loading transition runs before the play screen is visible
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
