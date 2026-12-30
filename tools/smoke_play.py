@@ -80,7 +80,7 @@ def test(browser, name, width, height, touch, url, manifest):
         fairy_card = shot("menu-fairy")
         assert ImageChops.difference(region(fox_card,1087,269,176,275),
                                      region(fairy_card,1087,269,176,275)).getbbox(), "Character profile unchanged"
-        tap(740,609)  # Practice, no records/rewards.
+        tap(1196,585)  # Practice, no records/rewards.
         wait("Practice started")
         wait("Gate revealed")  # the loading transition runs before the play screen is visible
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
