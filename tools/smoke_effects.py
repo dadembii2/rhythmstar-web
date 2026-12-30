@@ -73,24 +73,30 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     press(1)
     wait("Skill used TELEPORT", mark)
     gold_popup("teleport-popup")
-    wait("Teleport perfect 0", mark)
-    wait("Teleport perfect 1", mark)
-    wait("Teleport audio 0", mark)
-    wait("Teleport audio 1", mark)
+    # The new teleport uses the same rapid forward chain as the light path.
+    # It emits forced-contact logs; exact note attacks (including actual voices
+    # and key-offs) are independently checked in test_skill_rules and
+    # test_skill_update on the identical source candidate.
+    wait("Forced note 0 ", mark)
+    wait("Forced note 1 ", mark)
     effects = logs[mark:]
     assert sum(x.startswith("Skill used TELEPORT") for x in effects)==1, effects
-    perfect = [x for x in effects if x.startswith("Teleport perfect ")]
-    audio = [x for x in effects if x.startswith("Teleport audio ")]
-    assert len(perfect)==len(audio)==2, (perfect, audio)
-    for p,a in zip(perfect,audio):
-        p_match = re.match(r"Teleport perfect (\d+) at (-?[\d.]+)",p)
-        a_match = re.match(r"Teleport audio (\d+) scheduled (-?[\d.]+) actual (-?[\d.]+)",a)
-        assert p_match and a_match and p_match[1]==a_match[1], (p,a)
-        assert float(p_match[2]) < float(a_match[2]), (p,a)
-        assert -0.000001 <= float(a_match[3])-float(a_match[2]) < 0.30, a
+    forced = [x for x in effects if x.startswith("Forced note ")]
+    assert len(forced)==2, forced
+    p0 = re.fullmatch(r"Forced note (\d+) at (-?[\d.]+)", forced[0])
+    p1 = re.fullmatch(r"Forced note (\d+) at (-?[\d.]+)", forced[1])
+    assert p0 and p1 and (p0[1], p1[1])==("0","1"), forced
+    # Jingle Bells at 100 BPM: consecutive forced contacts are 0.15 beats.
+    assert abs(float(p1[2])-float(p0[2])-0.09)<0.001, forced
+
     mark=len(logs)
+    arm("GAUGE X2",mark)
     press(2)
-    wait("Skill unavailable REWIND",mark)
+    wait("Skill used GAUGE X2",mark)
+    gold_popup("gauge-boost-popup")
+    press(2)
+    wait("Skill unavailable GAUGE X2",mark)
+    assert sum(x.startswith("Skill used GAUGE X2") for x in logs[mark:])==1, logs[mark:]
     mark=len(logs)
     arm("SLOW",mark)
     press(0)
@@ -99,17 +105,15 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     press(1)
     wait("Skill unavailable TELEPORT",mark)
     press(2)
-    wait("Skill unavailable REWIND",mark)
-    assert not any(x.startswith("Skill used TELEPORT") or x.startswith("Skill used REWIND") for x in logs[mark:]), logs[mark:]
+    wait("Skill unavailable GAUGE X2",mark)
+    assert not any(x.startswith("Skill used TELEPORT") or x.startswith("Skill used GAUGE X2") for x in logs[mark:]), logs[mark:]
     restart()
-    # With no protected notes the original rewind remains usable:
-    # countdown (3s) + first edge crossing (3.25s), no manual inputs.
-    page.wait_for_timeout(6900)
     mark=len(logs)
-    arm("REWIND",mark)
+    arm("GAUGE X2",mark)
     press(2)
-    wait("Skill used REWIND",mark)
-    gold_popup("rewind-popup")
+    wait("Skill used GAUGE X2",mark)
+    gold_popup("gauge-boost-restart-popup")
+    assert sum(x.startswith("Skill used GAUGE X2") for x in logs[mark:])==1, logs[mark:]
     cdp.detach()
     restart()
     # Character ability (fairy by default): fourth button or key 4. SLICE-49: the gauge
@@ -126,7 +130,7 @@ def exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui):
     page.wait_for_timeout(300)
     assert not any(x.startswith("Ability used ") for x in logs[mark:]), logs[mark:]
     restart()
-    print("PASS skill effects: forward rapid teleport, beat-aligned audio, protection, slow lock, gold popups and the 50 % ability gauge",flush=True)
+    print("PASS skill effects: forward rapid two-note teleport, nine-second gauge boost activation and lock, slow lock, gold popups and the 50 % ability gauge",flush=True)
 
 def scenario(browser, url, name, width, height, touch, out):
     context=browser.new_context(viewport={"width":width,"height":height},
