@@ -60,7 +60,7 @@ def frames(page):
             "p95_ms":pct(.95),"p99_ms":pct(.99),
             "over_33_3ms":sum(v>33.3 for v in values),"over_50ms":sum(v>50 for v in values)}
 
-def measure(browser, url, viewport, touch, capture, expected_source=None):
+def measure(browser, url, viewport, touch, capture, expected_source=None, practice_point=(740,609)):
     context = browser.new_context(viewport=viewport, is_mobile=touch, has_touch=touch, device_scale_factor=1)
     page = context.new_page()
     logs, errors = [], []
@@ -82,7 +82,7 @@ def measure(browser, url, viewport, touch, capture, expected_source=None):
         scale=min(box["width"]/1280, box["height"]/720)
         left=box["x"]+(box["width"]-1280*scale)/2
         top=box["y"]+(box["height"]-720*scale)/2
-        (page.touchscreen.tap if touch else page.mouse.click)(left+1138*scale, top+556*scale)
+        (page.touchscreen.tap if touch else page.mouse.click)(left+practice_point[0]*scale, top+practice_point[1]*scale)
         deadline=time.monotonic()+60  # candidates with a loading transition start the session later
         while not any(s.startswith("Practice started") for s in logs):
             if time.monotonic()>deadline: raise RuntimeError("Practice did not start")
@@ -115,7 +115,7 @@ def main():
                 if repeat%2: pair.reverse()
                 for version,url in pair:
                     record={"viewport":name,"repeat":repeat,"version":version}
-                    record.update(measure(browser,url,{"width":w,"height":h},touch,args.output/f"{name}-{version}-{repeat}.png"))
+                    record.update(measure(browser,url,{"width":w,"height":h},touch,args.output/f"{name}-{version}-{repeat}.png", practice_point=(1138,556) if version=="base" else (740,609)))
                     results["runs"].append(record)
                     print(json.dumps(record),flush=True)
                     (args.output/"metrics.json").write_text(json.dumps(results,indent=2)+"\n",encoding="utf-8")
