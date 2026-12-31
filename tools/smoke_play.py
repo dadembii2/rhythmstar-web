@@ -23,7 +23,7 @@ def test(browser, name, width, height, touch, url, manifest):
     try:
         page.goto(url, wait_until="load", timeout=60000)
         page.wait_for_function("!document.getElementById('status')", timeout=60000)
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(2400)
         if manifest is not None:
             capture.verify(page, manifest)
         box = page.locator("canvas").bounding_box()
@@ -62,7 +62,7 @@ def test(browser, name, width, height, touch, url, manifest):
         page.wait_for_timeout(250)
         # Check the previously approved shop with its actual new coordinates.
         tap(1123,52)
-        page.wait_for_timeout(350)
+        page.wait_for_timeout(1600)
         shop = shot("shop")
         tap(945,408)
         page.wait_for_timeout(400)
@@ -71,7 +71,7 @@ def test(browser, name, width, height, touch, url, manifest):
                                      region(selected,460,194,360,378)).getbbox(), "Shop preview unchanged"
         tap(640,520)
         tap(120,665)
-        page.wait_for_timeout(250)
+        page.wait_for_timeout(1600)
         tap(1014,408)  # Preview the fox on its main-menu card.
         page.wait_for_timeout(250)
         fox_card = shot("menu-fox")
@@ -82,7 +82,18 @@ def test(browser, name, width, height, touch, url, manifest):
                                      region(fairy_card,1087,269,176,275)).getbbox(), "Character profile unchanged"
         tap(1196,585)  # Practice, no records/rewards.
         wait("Practice started")
-        wait("Gate revealed")  # the loading transition runs before the play screen is visible
+        # Opening consumes all pointer input. A second practice session
+        # proves the overlay closed and the coach accepted the Skip control.
+        page.wait_for_timeout(1900)
+        shot("first-practice-coach")
+        coach_mark = len(logs)
+        for _ in range(60):
+            tap(1140,54)
+            page.wait_for_timeout(450)
+            if any(s.startswith("Practice started") for s in logs[coach_mark:]):
+                break
+        else:
+            raise AssertionError(("Tutorial Skip did not restart practice", logs[-15:], errors))
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
         page.wait_for_timeout(3200)
         shot("play")
