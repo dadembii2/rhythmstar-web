@@ -88,9 +88,19 @@ def measure(browser, url, viewport, touch, capture, expected_source=None, practi
             if time.monotonic()>deadline: raise RuntimeError("Practice did not start")
             page.wait_for_timeout(100)
         # Baselines without the loading gate never print this; wait briefly for it, then measure play.
-        gate_deadline=time.monotonic()+5
+        gate_deadline=time.monotonic()+(5 if practice_point==(1138,556) else 45)
         while not any(s.startswith("Gate revealed") for s in logs) and time.monotonic()<gate_deadline:
             page.wait_for_timeout(100)
+        if practice_point != (1138,556):  # SLICE-25 predates guided practice.
+            if not any(s.startswith("Gate revealed") for s in logs):
+                raise RuntimeError("Practice gate did not reveal the tutorial")
+            page.wait_for_timeout(300)
+            mark = len(logs)
+            (page.touchscreen.tap if touch else page.mouse.click)(left+1140*scale, top+54*scale)
+            deadline = time.monotonic()+15
+            while not any(s.startswith("Practice started") for s in logs[mark:]):
+                if time.monotonic()>deadline: raise RuntimeError("Tutorial Skip did not restart practice")
+                page.wait_for_timeout(100)
         page.wait_for_timeout(1200)
         page.screenshot(path=str(capture))
         play = frames(page)
