@@ -83,6 +83,10 @@ def test(browser, name, width, height, touch, url, manifest):
         tap(1196,585)  # Practice, no records/rewards.
         wait("Practice started")
         wait("Gate revealed")  # the loading transition runs before the play screen is visible
+        shot("first-practice-coach")
+        coach_mark = len(logs)
+        tap(1140,54)  # The public Skip control restarts normal practice.
+        wait("Practice started", coach_mark)
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
         page.wait_for_timeout(3200)
         shot("play")
