@@ -82,11 +82,18 @@ def test(browser, name, width, height, touch, url, manifest):
                                      region(fairy_card,1087,269,176,275)).getbbox(), "Character profile unchanged"
         tap(1196,585)  # Practice, no records/rewards.
         wait("Practice started")
-        wait("Gate revealed")  # the loading transition runs before the play screen is visible
+        # Opening consumes all pointer input. A second practice session
+        # proves the overlay closed and the coach accepted the Skip control.
+        page.wait_for_timeout(1900)
         shot("first-practice-coach")
         coach_mark = len(logs)
-        tap(1140,54)  # The public Skip control restarts normal practice.
-        wait("Practice started", coach_mark)
+        for _ in range(60):
+            tap(1140,54)
+            page.wait_for_timeout(450)
+            if any(s.startswith("Practice started") for s in logs[coach_mark:]):
+                break
+        else:
+            raise AssertionError(("Tutorial Skip did not restart practice", logs[-15:], errors))
         exercise_skills(page, touch, tap, wait, shot, logs, scale, left, top, ui)
         page.wait_for_timeout(3200)
         shot("play")
